@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🐟🐸 一起分帳</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════ TOKENS ═══════════════════════════ */
+:root{
+  --fish:#5bb8d4; --frog:#72c472; --accent:#e8927c;
+  --bg:#fdf6f0; --card:#fff; --text:#3d3530; --sub:#9a8c84;
+  --border:#ede5de; --shadow:rgba(100,70,50,.08);
+  --fish-glow:0 0 0 4px rgba(91,184,212,.25),0 8px 24px rgba(91,184,212,.35);
+  --frog-glow:0 0 0 4px rgba(114,196,114,.25),0 8px 24px rgba(114,196,114,.35);
+  --cat-colors:#e8927c,#5bb8d4,#72c472,#f7c59f,#b8a0d4,#f4d06f,#9ecfb8,#c9ada7;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Noto Sans TC','Nunito',sans-serif;background:var(--bg);color:var(--text);min-height:100dvh;padding-bottom:40px}
+
+/* ═══════════════════════════ HEADER ═══════════════════════════ */
+.header{background:linear-gradient(135deg,#fde8e0 0%,#d4f0fb 100%);padding:24px 20px 16px;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='30' cy='30' r='4' fill='%23e8927c' fill-opacity='.06'/%3E%3C/svg%3E");pointer-events:none}
+.header h1{font-family:'Nunito',sans-serif;font-weight:900;font-size:1.6rem;color:var(--text);position:relative}
+.header p{font-size:.75rem;color:var(--sub);margin-top:3px;position:relative}
+
+/* sync bar */
+.sync-bar{display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 16px;font-size:.7rem;color:var(--sub);background:var(--bg);border-bottom:1px solid var(--border)}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:#ccc;transition:background .3s}
+.sync-dot.ok{background:#72c472}.sync-dot.err{background:#e8927c}
+.sync-dot.spin{background:#5bb8d4;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ═══════════════════════════ TABS ═══════════════════════════ */
+.tabs{display:flex;gap:0;border-bottom:2px solid var(--border);background:var(--card);position:sticky;top:0;z-index:80}
+.tab{flex:1;padding:12px 4px;font-size:.78rem;font-weight:700;color:var(--sub);background:none;border:none;cursor:pointer;position:relative;transition:color .2s;letter-spacing:.3px}
+.tab.active{color:var(--text)}
+.tab.active::after{content:'';position:absolute;bottom:-2px;left:12%;right:12%;height:2.5px;border-radius:2px;background:var(--accent)}
+
+/* ═══════════════════════════ CONTAINER ═══════════════════════════ */
+.container{max-width:480px;margin:0 auto;padding:16px 14px 0}
+
+/* ═══════════════════════════ CARDS ═══════════════════════════ */
+.card{background:var(--card);border-radius:20px;padding:18px;margin-bottom:16px;box-shadow:0 4px 20px var(--shadow);border:1px solid var(--border)}
+.section-label{font-size:.68rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--sub);margin-bottom:10px}
+
+/* ═══════════════════════════ BOOK LIST ═══════════════════════════ */
+.book-list{display:flex;flex-direction:column;gap:10px}
+.book-item{background:var(--card);border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 12px var(--shadow);border:2px solid var(--border);cursor:pointer;transition:all .2s cubic-bezier(.34,1.56,.64,1)}
+.book-item:active{transform:scale(.97)}
+.book-item.active-book{border-color:var(--accent);background:#fff7f4}
+.book-icon{font-size:1.6rem;width:44px;height:44px;border-radius:12px;background:#fdf6f0;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.book-body{flex:1;min-width:0}
+.book-name{font-weight:800;font-size:.95rem}
+.book-meta{font-size:.7rem;color:var(--sub);margin-top:2px}
+.book-sum{font-family:'Nunito',sans-serif;font-weight:900;font-size:1.1rem;color:var(--accent);white-space:nowrap}
+.book-arrow{font-size:.85rem;color:var(--sub)}
+
+.new-book-row{display:flex;gap:8px}
+.new-book-row input{flex:1;background:#f8f4f1;border:2px solid transparent;border-radius:12px;padding:12px 14px;font-family:'Noto Sans TC',sans-serif;font-size:.92rem;color:var(--text);outline:none;transition:border-color .2s}
+.new-book-row input:focus{border-color:var(--accent);background:#fff}
+.new-book-row input::placeholder{color:#c8bdb6}
+.btn-create{padding:0 18px;border:none;border-radius:12px;background:var(--accent);color:#fff;font-family:'Nunito',sans-serif;font-weight:800;font-size:.88rem;cursor:pointer;white-space:nowrap;transition:all .2s cubic-bezier(.34,1.56,.64,1)}
+.btn-create:active{transform:scale(.95)}
+
+/* ═══════════════════════════ SUMMARY ═══════════════════════════ */
+.book-header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.back-btn{width:34px;height:34px;border-radius:10px;border:2px solid var(--border);background:var(--card);font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.back-btn:active{transform:scale(.9)}
+.book-header h2{font-family:'Nunito',sans-serif;font-weight:900;font-size:1.15rem;flex:1}
+.archive-btn{font-size:.7rem;color:var(--sub);background:none;border:1px solid var(--border);border-radius:8px;padding:5px 10px;cursor:pointer}
+
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.summary-item{background:#f8f4f1;border-radius:14px;padding:12px 14px}
+.summary-item .s-label{font-size:.65rem;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--sub)}
+.summary-item .s-val{font-family:'Nunito',sans-serif;font-size:1.4rem;font-weight:900;margin-top:4px}
+.summary-item .s-val.fish{color:var(--fish)}.summary-item .s-val.frog{color:var(--frog)}
+.owe-banner{background:linear-gradient(135deg,#fde8e0,#d4f0fb);border-radius:14px;padding:14px 16px;font-size:.88rem;font-weight:600;line-height:1.6;text-align:center}
+.owe-banner .big{font-family:'Nunito',sans-serif;font-size:1.3rem;font-weight:900;color:var(--accent)}
+.owe-banner.balanced{color:var(--sub);font-size:.82rem}
+
+/* ═══════════════════════════ PIE CHART ═══════════════════════════ */
+.chart-wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.pie-svg{flex-shrink:0;filter:drop-shadow(0 4px 12px rgba(0,0,0,.08))}
+.pie-legend{flex:1;display:flex;flex-direction:column;gap:7px;min-width:130px}
+.legend-row{display:flex;align-items:center;gap:8px;font-size:.78rem}
+.legend-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.legend-name{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legend-pct{font-family:'Nunito',sans-serif;font-weight:800;color:var(--sub)}
+
+/* ═══════════════════════════ FORM ═══════════════════════════ */
+.payer-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.payer-btn{border:2.5px solid var(--border);background:#fafafa;border-radius:16px;padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;transition:all .2s cubic-bezier(.34,1.56,.64,1);user-select:none;outline:none}
+.payer-btn .emoji{font-size:2.4rem;line-height:1;transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+.payer-btn .label{font-size:.75rem;font-weight:700;color:var(--sub);transition:color .2s}
+.payer-btn:active{transform:scale(.95)}
+.payer-btn.fish-selected{border-color:var(--fish);background:#eef9fd;box-shadow:var(--fish-glow);transform:scale(1.04)}
+.payer-btn.fish-selected .emoji{transform:scale(1.1)}.payer-btn.fish-selected .label{color:var(--fish)}
+.payer-btn.frog-selected{border-color:var(--frog);background:#f0faf0;box-shadow:var(--frog-glow);transform:scale(1.04)}
+.payer-btn.frog-selected .emoji{transform:scale(1.1)}.payer-btn.frog-selected .label{color:var(--frog)}
+
+.input-group{margin-bottom:12px}
+.input-group label{display:block;font-size:.72rem;font-weight:700;color:var(--sub);margin-bottom:5px;letter-spacing:.5px}
+.input-group input{width:100%;background:#f8f4f1;border:2px solid transparent;border-radius:12px;padding:12px 14px;font-family:'Noto Sans TC',sans-serif;font-size:.95rem;font-weight:500;color:var(--text);outline:none;transition:border-color .2s,background .2s}
+.input-group input::placeholder{color:#c8bdb6}
+.input-group input:focus{border-color:var(--fish);background:#fff}
+
+/* Category chips */
+.cat-chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+.cat-chip{padding:6px 13px;border-radius:100px;border:2px solid var(--border);background:#fafafa;font-size:.78rem;font-weight:700;cursor:pointer;transition:all .15s;color:var(--sub);white-space:nowrap}
+.cat-chip.selected{border-color:var(--accent);background:#fff7f4;color:var(--accent)}
+.cat-chip.custom-chip{border-style:dashed}
+.custom-cat-input{width:100%;background:#f8f4f1;border:2px solid transparent;border-radius:12px;padding:10px 14px;font-family:'Noto Sans TC',sans-serif;font-size:.9rem;color:var(--text);outline:none;transition:border-color .2s;margin-bottom:12px;display:none}
+.custom-cat-input.show{display:block}
+.custom-cat-input:focus{border-color:var(--accent);background:#fff}
+
+.submit-btn{width:100%;padding:15px;border:none;border-radius:14px;background:linear-gradient(135deg,#5bb8d4,#72c472);color:#fff;font-family:'Nunito',sans-serif;font-size:1rem;font-weight:800;letter-spacing:.5px;cursor:pointer;transition:all .2s cubic-bezier(.34,1.56,.64,1);box-shadow:0 4px 16px rgba(91,184,212,.3)}
+.submit-btn:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(91,184,212,.35)}
+.submit-btn:active{transform:scale(.97)}
+.submit-btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
+
+/* ═══════════════════════════ RECORD LIST ═══════════════════════════ */
+.history-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.history-title{font-size:.68rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--sub)}
+.history-count{font-size:.68rem;background:var(--border);color:var(--sub);border-radius:20px;padding:2px 9px;font-weight:700}
+
+.record-list{display:flex;flex-direction:column;gap:9px}
+.record-item{background:var(--card);border-radius:16px;padding:13px 14px;display:flex;align-items:center;gap:11px;box-shadow:0 2px 12px var(--shadow);border:1px solid var(--border);animation:slideIn .3s cubic-bezier(.34,1.56,.64,1)}
+@keyframes slideIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+.record-avatar{width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:1.35rem;flex-shrink:0}
+.record-avatar.fish{background:#eef9fd}.record-avatar.frog{background:#f0faf0}
+.record-body{flex:1;min-width:0}
+.record-item-name{font-weight:700;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.record-meta{font-size:.68rem;color:var(--sub);margin-top:2px;display:flex;align-items:center;gap:6px}
+.cat-badge{background:var(--border);border-radius:4px;padding:1px 6px;font-weight:700;font-size:.62rem}
+.record-amount{font-family:'Nunito',sans-serif;font-weight:900;font-size:1.1rem;color:var(--text);white-space:nowrap}
+.record-actions{display:flex;gap:5px;margin-left:4px}
+.icon-btn{width:28px;height:28px;border-radius:8px;border:1.5px solid var(--border);background:#fafafa;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.8rem;transition:all .15s}
+.icon-btn:active{transform:scale(.88)}
+.icon-btn.del:active{background:#fde8e0}
+
+.empty-state{text-align:center;padding:36px 20px;color:var(--sub)}
+.empty-state .emoji{font-size:2.2rem;margin-bottom:9px;display:block}
+.empty-state p{font-size:.82rem}
+
+/* ═══════════════════════════ MODAL ═══════════════════════════ */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s}
+.overlay.show{opacity:1;pointer-events:all}
+.modal{background:var(--card);border-radius:24px 24px 0 0;padding:24px 20px 36px;width:100%;max-width:480px;transform:translateY(100%);transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+.overlay.show .modal{transform:translateY(0)}
+.modal-title{font-family:'Nunito',sans-serif;font-weight:900;font-size:1.1rem;margin-bottom:18px}
+.modal-actions{display:flex;gap:10px;margin-top:16px}
+.btn-cancel{flex:1;padding:13px;border:2px solid var(--border);background:var(--card);border-radius:12px;font-family:'Nunito',sans-serif;font-weight:800;font-size:.9rem;cursor:pointer}
+.btn-save{flex:2;padding:13px;border:none;background:linear-gradient(135deg,#5bb8d4,#72c472);color:#fff;border-radius:12px;font-family:'Nunito',sans-serif;font-weight:800;font-size:.9rem;cursor:pointer}
+.btn-delete-full{width:100%;padding:13px;border:none;background:#fde8e0;color:#e8927c;border-radius:12px;font-family:'Nunito',sans-serif;font-weight:800;font-size:.9rem;cursor:pointer;margin-top:8px}
+
+/* ═══════════════════════════ TOAST ═══════════════════════════ */
+.toast-container{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:999;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{background:#3d3530;color:#fff;border-radius:100px;padding:10px 20px;font-size:.82rem;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.2);animation:toastIn .3s cubic-bezier(.34,1.56,.64,1) forwards;white-space:nowrap}
+.toast.out{animation:toastOut .3s ease forwards}
+.toast.success{background:#72c472}.toast.error{background:#e8927c}
+@keyframes toastIn{from{opacity:0;transform:translateY(16px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes toastOut{from{opacity:1}to{opacity:0;transform:translateY(8px)}}
+
+.skeleton{background:linear-gradient(90deg,#f0ebe7 25%,#e8e0da 50%,#f0ebe7 75%);background-size:200% 100%;animation:shimmer 1.2s infinite;border-radius:12px;height:64px}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+</style>
+</head>
+<body>
+
+<script>
+  const API_URL = "https://script.google.com/macros/s/AKfycbwc6YkVGeMyn3JzKT3YursGXl3MIRfKjGsA6EQjgoz1CZFgeRixbuRBIolNwLjc2II/exec"; // 🔧 貼上你的 GAS 部署網址
+
+  const PAYERS = {
+    fish: { emoji: "🐟", name: "魚魚" },
+    frog: { emoji: "🐸", name: "安安" }
+  };
+
+  const PRESET_CATS = ["🍜 吃飯","🎮 玩樂","🚌 交通","🛒 購物","🏠 生活","✈️ 旅遊"];
+  const CAT_COLORS  = ["#e8927c","#5bb8d4","#72c472","#f7c59f","#b8a0d4","#f4d06f","#9ecfb8","#c9ada7","#a8d8ea","#ffcba4"];
+</script>
+
+<!-- Header -->
+<div class="header">
+  <h1>🐟 一起分帳 🐸</h1>
+  <p>異地同步 · 不怕忘記</p>
+</div>
+
+<!-- Sync -->
+<div class="sync-bar">
+  <div class="sync-dot" id="syncDot"></div>
+  <span id="syncText">等待連線中…</span>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <button class="tab active" id="tabBooks"  onclick="switchTab('books')">📒 帳本</button>
+  <button class="tab"        id="tabDetail" onclick="switchTab('detail')" id="tabDetail">📋 明細</button>
+  <button class="tab"        id="tabChart"  onclick="switchTab('chart')">📊 分析</button>
+  <button class="tab"        id="tabAdd"    onclick="switchTab('add')">➕ 新增</button>
+</div>
+
+<div class="container">
+
+  <!-- ══ BOOKS TAB ══ -->
+  <div id="viewBooks">
+    <div class="card">
+      <div class="section-label">開新帳本</div>
+      <div class="new-book-row">
+        <input type="text" id="newBookName" placeholder="例：東京旅行、日常生活…" maxlength="30">
+        <button class="btn-create" onclick="createBook()">建立</button>
+      </div>
+    </div>
+
+    <div class="section-label" style="padding:0 4px 8px">所有帳本</div>
+    <div class="book-list" id="bookList">
+      <div class="skeleton"></div>
+      <div class="skeleton" style="height:56px"></div>
+    </div>
+  </div>
+
+  <!-- ══ DETAIL TAB ══ -->
+  <div id="viewDetail" style="display:none">
+    <!-- book header -->
+    <div class="book-header">
+      <button class="back-btn" onclick="switchTab('books')">←</button>
+      <h2 id="detailBookName">帳本</h2>
+      <button class="archive-btn" onclick="archiveCurrentBook()">封存</button>
+    </div>
+
+    <!-- summary -->
+    <div class="card" style="margin-bottom:14px">
+      <div class="summary-grid">
+        <div class="summary-item">
+          <div class="s-label">總花費</div>
+          <div class="s-val" id="sumTotal">0</div>
+        </div>
+        <div class="summary-item">
+          <div class="s-label">筆數</div>
+          <div class="s-val" id="sumCount">0</div>
+        </div>
+        <div class="summary-item">
+          <div class="s-label"id="fishSumLabel">🐟 支出</div>
+          <div class="s-val fish" id="sumFish">0</div>
+        </div>
+        <div class="summary-item">
+          <div class="s-label"id="frogSumLabel">🐸 支出</div>
+          <div class="s-val frog" id="sumFrog">0</div>
+        </div>
+      </div>
+      <div class="owe-banner balanced" id="oweBanner">還沒有消費紀錄 🎉</div>
+    </div>
+
+    <!-- record list -->
+    <div class="history-header">
+      <div class="history-title">消費明細</div>
+      <div class="history-count" id="recordCount">0 筆</div>
+    </div>
+    <div class="record-list" id="recordList"></div>
+  </div>
+
+  <!-- ══ CHART TAB ══ -->
+  <div id="viewChart" style="display:none">
+    <div class="book-header">
+      <button class="back-btn" onclick="switchTab('books')">←</button>
+      <h2 id="chartBookName">帳本</h2>
+    </div>
+    <div class="card">
+      <div class="section-label">類別圓餅圖</div>
+      <div class="chart-wrap" id="chartWrap">
+        <div class="empty-state" style="width:100%"><span class="emoji">📊</span><p>暫無資料</p></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:0">
+      <div class="section-label">付款人分佈</div>
+      <div class="chart-wrap" id="payerChartWrap">
+        <div class="empty-state" style="width:100%"><span class="emoji">👥</span><p>暫無資料</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ ADD TAB ══ -->
+  <div id="viewAdd" style="display:none">
+    <div class="book-header" style="margin-bottom:14px">
+      <button class="back-btn" onclick="switchTab('detail')">←</button>
+      <h2 id="addBookName">新增消費</h2>
+    </div>
+    <div class="card">
+      <div class="section-label">付款人</div>
+      <div class="payer-row">
+        <button class="payer-btn fish-selected" id="btnFish" onclick="selectPayer('fish')" type="button">
+          <span class="emoji" id="fishEmoji">🐟</span>
+          <span class="label" id="fishLabel">魚魚 付款</span>
+        </button>
+        <button class="payer-btn" id="btnFrog" onclick="selectPayer('frog')" type="button">
+          <span class="emoji" id="frogEmoji">🐸</span>
+          <span class="label" id="frogLabel">蛙蛙 付款</span>
+        </button>
+      </div>
+
+      <div class="section-label">消費類別</div>
+      <div class="cat-chips" id="catChips"></div>
+      <input type="text" class="custom-cat-input" id="customCatInput" placeholder="輸入自訂類別…" maxlength="20">
+
+      <div class="input-group">
+        <label>消費項目</label>
+        <input type="text" id="itemInput" placeholder="例：珍珠奶茶、電影票…" maxlength="50">
+      </div>
+      <div class="input-group">
+        <label>金額（元）</label>
+        <input type="number" id="amountInput" placeholder="0" min="0" inputmode="decimal">
+      </div>
+      <button class="submit-btn" id="submitBtn" onclick="addRecord()">＋ 新增記帳</button>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<!-- ══ Edit Modal ══ -->
+<div class="overlay" id="editOverlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-title">✏️ 編輯消費</div>
+    <div class="section-label">付款人</div>
+    <div class="payer-row">
+      <button class="payer-btn fish-selected" id="eBtnFish" onclick="eSelectPayer('fish')" type="button">
+        <span class="emoji" id="eFishEmoji">🐟</span>
+        <span class="label" id="eFishLabel">魚魚 付款</span>
+      </button>
+      <button class="payer-btn" id="eBtnFrog" onclick="eSelectPayer('frog')" type="button">
+        <span class="emoji" id="eFrogEmoji">🐸</span>
+        <span class="label" id="eFrogLabel">蛙蛙 付款</span>
+      </button>
+    </div>
+    <div class="section-label">消費類別</div>
+    <div class="cat-chips" id="eCatChips"></div>
+    <input type="text" class="custom-cat-input" id="eCustomCatInput" placeholder="輸入自訂類別…" maxlength="20">
+    <div class="input-group">
+      <label>消費項目</label>
+      <input type="text" id="eItemInput" placeholder="消費項目">
+    </div>
+    <div class="input-group">
+      <label>金額（元）</label>
+      <input type="number" id="eAmountInput" placeholder="0" min="0" inputmode="decimal">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeEditModal()">取消</button>
+      <button class="btn-save"   onclick="saveEdit()">儲存</button>
+    </div>
+    <button class="btn-delete-full" onclick="deleteRecord()">🗑 刪除這筆記錄</button>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+let books       = [];
+let records     = [];
+let currentBook = null;  // { id, name }
+let payer       = 'fish';
+let selectedCat = PRESET_CATS[0];
+let editingId   = null;
+let ePayer      = 'fish';
+let eSelectedCat= PRESET_CATS[0];
+
+// ═══════════════════════════════════════════
+// INIT LABELS
+// ═══════════════════════════════════════════
+function initLabels() {
+  document.getElementById('fishEmoji').textContent  = PAYERS.fish.emoji;
+  document.getElementById('fishLabel').textContent  = PAYERS.fish.name + ' 付款';
+  document.getElementById('frogEmoji').textContent  = PAYERS.frog.emoji;
+  document.getElementById('frogLabel').textContent  = PAYERS.frog.name + ' 付款';
+  document.getElementById('eFishEmoji').textContent = PAYERS.fish.emoji;
+  document.getElementById('eFishLabel').textContent = PAYERS.fish.name + ' 付款';
+  document.getElementById('eFrogEmoji').textContent = PAYERS.frog.emoji;
+  document.getElementById('eFrogLabel').textContent = PAYERS.frog.name + ' 付款';
+  document.getElementById('fishSumLabel').textContent = PAYERS.fish.emoji + ' 支出';
+  document.getElementById('frogSumLabel').textContent = PAYERS.frog.emoji + ' 支出';
+  buildCatChips('catChips', 'customCatInput', false);
+  buildCatChips('eCatChips', 'eCustomCatInput', true);
+}
+
+// ═══════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════
+function switchTab(tab) {
+  ['books','detail','chart','add'].forEach(t => {
+    document.getElementById('view' + t[0].toUpperCase() + t.slice(1)).style.display = 'none';
+    document.getElementById('tab' + t[0].toUpperCase() + t.slice(1)).classList.remove('active');
+  });
+  document.getElementById('view' + tab[0].toUpperCase() + tab.slice(1)).style.display = '';
+  document.getElementById('tab' + tab[0].toUpperCase() + tab.slice(1)).classList.add('active');
+  if (tab === 'chart') renderCharts();
+  if (tab === 'add' && !currentBook) { switchTab('books'); showToast('請先選擇帳本','error'); return; }
+}
+
+// ═══════════════════════════════════════════
+// PAYER
+// ═══════════════════════════════════════════
+function selectPayer(p) {
+  payer = p;
+  document.getElementById('btnFish').className = 'payer-btn' + (p==='fish'?' fish-selected':'');
+  document.getElementById('btnFrog').className = 'payer-btn' + (p==='frog'?' frog-selected':'');
+}
+function eSelectPayer(p) {
+  ePayer = p;
+  document.getElementById('eBtnFish').className = 'payer-btn' + (p==='fish'?' fish-selected':'');
+  document.getElementById('eBtnFrog').className = 'payer-btn' + (p==='frog'?' frog-selected':'');
+}
+
+// ═══════════════════════════════════════════
+// CAT CHIPS
+// ═══════════════════════════════════════════
+function buildCatChips(containerId, customInputId, isEdit) {
+  const wrap = document.getElementById(containerId);
+  const setter = isEdit
+    ? (cat) => { eSelectedCat = cat; refreshChips(containerId, customInputId, isEdit); }
+    : (cat) => { selectedCat  = cat; refreshChips(containerId, customInputId, isEdit); };
+  wrap._setter = setter;
+  wrap._customId = customInputId;
+  wrap._isEdit = isEdit;
+  refreshChips(containerId, customInputId, isEdit);
+}
+
+function refreshChips(containerId, customInputId, isEdit) {
+  const wrap   = document.getElementById(containerId);
+  const cur    = isEdit ? eSelectedCat : selectedCat;
+  const custom = document.getElementById(customInputId);
+  const isCustom = !PRESET_CATS.includes(cur);
+
+  wrap.innerHTML = PRESET_CATS.map(c =>
+    `<button class="cat-chip${cur===c?' selected':''}" onclick="${isEdit?'eSelectCat':'selectCat'}('${escHtml(c)}')">${c}</button>`
+  ).join('') +
+  `<button class="cat-chip custom-chip${isCustom?' selected':''}" onclick="${isEdit?'eSelectCat':'selectCat'}('__custom__')">＋ 自訂</button>`;
+
+  if (isCustom) {
+    custom.classList.add('show');
+    custom.value = cur;
+  } else {
+    custom.classList.remove('show');
+  }
+}
+
+function selectCat(c) {
+  if (c === '__custom__') {
+    selectedCat = '__custom__';
+    refreshChips('catChips','customCatInput',false);
+    document.getElementById('customCatInput').focus();
+  } else {
+    selectedCat = c;
+    refreshChips('catChips','customCatInput',false);
+  }
+}
+function eSelectCat(c) {
+  if (c === '__custom__') {
+    eSelectedCat = '__custom__';
+    refreshChips('eCatChips','eCustomCatInput',true);
+    document.getElementById('eCustomCatInput').focus();
+  } else {
+    eSelectedCat = c;
+    refreshChips('eCatChips','eCustomCatInput',true);
+  }
+}
+
+function getActiveCat(isEdit) {
+  if (isEdit) {
+    return eSelectedCat === '__custom__' ? document.getElementById('eCustomCatInput').value.trim() || '其他' : eSelectedCat;
+  }
+  return selectedCat === '__custom__' ? document.getElementById('customCatInput').value.trim() || '其他' : selectedCat;
+}
+
+// ═══════════════════════════════════════════
+// SUMMARY
+// ═══════════════════════════════════════════
+function updateSummary() {
+  const total    = records.reduce((s,r) => s+Number(r.amount), 0);
+  const fishPaid = records.filter(r=>r.payer==='fish').reduce((s,r)=>s+Number(r.amount),0);
+  const frogPaid = records.filter(r=>r.payer==='frog').reduce((s,r)=>s+Number(r.amount),0);
+  const diff     = Math.abs(fishPaid - frogPaid) / 2;
+
+  document.getElementById('sumTotal').textContent = total.toLocaleString();
+  document.getElementById('sumCount').textContent = records.length;
+  document.getElementById('sumFish').textContent  = fishPaid.toLocaleString();
+  document.getElementById('sumFrog').textContent  = frogPaid.toLocaleString();
+  document.getElementById('recordCount').textContent = records.length + ' 筆';
+
+  const el = document.getElementById('oweBanner');
+  if (total === 0) {
+    el.className = 'owe-banner balanced';
+    el.innerHTML = '還沒有消費紀錄 🎉';
+  } else if (diff < 0.5) {
+    el.className = 'owe-banner balanced';
+    el.innerHTML = '帳單已平衡 ✨';
+  } else {
+    const debtor  = fishPaid > frogPaid ? PAYERS.frog : PAYERS.fish;
+    const creditor= fishPaid > frogPaid ? PAYERS.fish : PAYERS.frog;
+    el.className = 'owe-banner';
+    el.innerHTML = `${debtor.emoji} <b>${debtor.name}</b> 應給 ${creditor.emoji} <b>${creditor.name}</b><br><span class="big">${Math.round(diff).toLocaleString()} 元</span>`;
+  }
+}
+
+// ═══════════════════════════════════════════
+// RECORD LIST
+// ═══════════════════════════════════════════
+function renderList() {
+  const list = document.getElementById('recordList');
+  if (!records.length) {
+    list.innerHTML = `<div class="empty-state"><span class="emoji">🌸</span><p>還沒有消費紀錄，去新增第一筆吧！</p></div>`;
+    return;
+  }
+  const sorted = [...records].sort((a,b)=>new Date(b.time)-new Date(a.time));
+  list.innerHTML = sorted.map(r => {
+    const p   = PAYERS[r.payer] || {emoji:'❓', name:r.payer};
+    const cls = r.payer==='fish' ? 'fish' : 'frog';
+    const t   = r.time ? String(r.time).slice(0,16).replace('T',' ') : '';
+    const cat = r.category || '';
+    return `<div class="record-item">
+      <div class="record-avatar ${cls}">${p.emoji}</div>
+      <div class="record-body">
+        <div class="record-item-name">${escHtml(r.item)}</div>
+        <div class="record-meta">
+          ${cat ? `<span class="cat-badge">${escHtml(cat)}</span>` : ''}
+          ${p.name} · ${t}
+        </div>
+      </div>
+      <div class="record-amount">${Number(r.amount).toLocaleString()}<small style="font-size:.65em;color:var(--sub);margin-left:1px">元</small></div>
+      <div class="record-actions">
+        <button class="icon-btn" onclick="openEdit('${r.id}')">✏️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════
+// PIE CHART
+// ═══════════════════════════════════════════
+function renderCharts() {
+  document.getElementById('chartBookName').textContent  = currentBook ? currentBook.name : '帳本';
+  renderPie('chartWrap', buildCatData(), '類別');
+  renderPie('payerChartWrap', buildPayerData(), '付款人');
+}
+
+function buildCatData() {
+  const map = {};
+  records.forEach(r => {
+    const c = r.category || '未分類';
+    map[c] = (map[c]||0) + Number(r.amount);
+  });
+  return Object.entries(map).sort((a,b)=>b[1]-a[1]);
+}
+function buildPayerData() {
+  const fish = records.filter(r=>r.payer==='fish').reduce((s,r)=>s+Number(r.amount),0);
+  const frog = records.filter(r=>r.payer==='frog').reduce((s,r)=>s+Number(r.amount),0);
+  return [[PAYERS.fish.emoji+' '+PAYERS.fish.name, fish],[PAYERS.frog.emoji+' '+PAYERS.frog.name, frog]].filter(x=>x[1]>0);
+}
+
+function renderPie(wrapId, data, label) {
+  const wrap = document.getElementById(wrapId);
+  if (!data.length || data.every(d=>d[1]===0)) {
+    wrap.innerHTML = `<div class="empty-state" style="width:100%"><span class="emoji">📊</span><p>暫無資料</p></div>`;
+    return;
+  }
+  const total = data.reduce((s,d)=>s+d[1],0);
+  const size  = 130;
+  const cx = size/2, cy = size/2, r = 52, rIn = 28;
+
+  let paths = '', startAngle = -Math.PI/2;
+  const segments = data.map((d,i) => {
+    const frac  = d[1]/total;
+    const angle = frac * 2 * Math.PI;
+    const x1 = cx + r * Math.cos(startAngle);
+    const y1 = cy + r * Math.sin(startAngle);
+    const x2 = cx + r * Math.cos(startAngle + angle);
+    const y2 = cy + r * Math.sin(startAngle + angle);
+    const ix1= cx + rIn * Math.cos(startAngle);
+    const iy1= cy + rIn * Math.sin(startAngle);
+    const ix2= cx + rIn * Math.cos(startAngle + angle);
+    const iy2= cy + rIn * Math.sin(startAngle + angle);
+    const large = angle > Math.PI ? 1 : 0;
+    const color = CAT_COLORS[i % CAT_COLORS.length];
+    const path = `M ${ix1} ${iy1} L ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} L ${ix2} ${iy2} A ${rIn} ${rIn} 0 ${large} 0 ${ix1} ${iy1} Z`;
+    paths += `<path d="${path}" fill="${color}" stroke="white" stroke-width="1.5"/>`;
+    startAngle += angle;
+    return { name: d[0], amount: d[1], pct: Math.round(frac*100), color };
+  });
+
+  const legend = segments.map(s =>
+    `<div class="legend-row">
+      <div class="legend-dot" style="background:${s.color}"></div>
+      <div class="legend-name">${escHtml(s.name)}</div>
+      <div class="legend-pct">${s.pct}%</div>
+    </div>`
+  ).join('');
+
+  wrap.innerHTML = `
+    <svg class="pie-svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${paths}</svg>
+    <div class="pie-legend">${legend}</div>`;
+}
+
+// ═══════════════════════════════════════════
+// EDIT MODAL
+// ═══════════════════════════════════════════
+function openEdit(id) {
+  const r = records.find(x=>x.id===id);
+  if (!r) return;
+  editingId = id;
+  ePayer = r.payer;
+  const cat = r.category || PRESET_CATS[0];
+  eSelectedCat = PRESET_CATS.includes(cat) ? cat : '__custom__';
+
+  document.getElementById('eItemInput').value   = r.item;
+  document.getElementById('eAmountInput').value = r.amount;
+  eSelectPayer(ePayer);
+  refreshChips('eCatChips','eCustomCatInput',true);
+  if (!PRESET_CATS.includes(cat)) {
+    document.getElementById('eCustomCatInput').value = cat;
+  }
+
+  document.getElementById('editOverlay').classList.add('show');
+}
+function closeEditModal() {
+  document.getElementById('editOverlay').classList.remove('show');
+  editingId = null;
+}
+function closeModal(e) {
+  if (e.target === document.getElementById('editOverlay')) closeEditModal();
+}
+
+async function saveEdit() {
+  const item   = document.getElementById('eItemInput').value.trim();
+  const amount = parseFloat(document.getElementById('eAmountInput').value);
+  const cat    = getActiveCat(true);
+
+  if (!item)           { showToast('請輸入消費項目','error'); return; }
+  if (!amount||amount<=0) { showToast('請輸入有效金額','error'); return; }
+
+  const payload = { action:'editRecord', bookId:currentBook.id, id:editingId, item, amount, payer:ePayer, category:cat, note:'' };
+  try {
+    const res  = await api('POST', payload);
+    if (res.updated) {
+      const idx = records.findIndex(r=>r.id===editingId);
+      if (idx>=0) records[idx] = { ...records[idx], item, amount, payer:ePayer, category:cat };
+      updateSummary(); renderList();
+      showToast('已更新 ✓','success');
+      closeEditModal();
+    } else throw new Error(res.error||'失敗');
+  } catch(e) { showToast('更新失敗：'+e.message,'error'); }
+}
+
+async function deleteRecord() {
+  if (!confirm('確定要刪除這筆記錄嗎？')) return;
+  try {
+    const res = await api('POST', { action:'deleteRecord', bookId:currentBook.id, id:editingId });
+    if (res.deleted) {
+      records = records.filter(r=>r.id!==editingId);
+      updateSummary(); renderList();
+      showToast('已刪除','success');
+      closeEditModal();
+    } else throw new Error(res.error||'失敗');
+  } catch(e) { showToast('刪除失敗：'+e.message,'error'); }
+}
+
+// ═══════════════════════════════════════════
+// BOOKS
+// ═══════════════════════════════════════════
+function renderBooks() {
+  const el = document.getElementById('bookList');
+  if (!books.length) {
+    el.innerHTML = `<div class="empty-state"><span class="emoji">📒</span><p>還沒有帳本，快建立第一個吧！</p></div>`;
+    return;
+  }
+  el.innerHTML = books.map(b => {
+    const recs = b._records || [];
+    const total= recs.reduce((s,r)=>s+Number(r.amount),0);
+    const isAct= currentBook && currentBook.id===b.id;
+    return `<div class="book-item${isAct?' active-book':''}" onclick="selectBook('${b.id}','${escHtml(b.name)}')">
+      <div class="book-icon">📒</div>
+      <div class="book-body">
+        <div class="book-name">${escHtml(b.name)}</div>
+        <div class="book-meta">${b.createdAt || ''}</div>
+      </div>
+      <div class="book-sum">${total?total.toLocaleString()+' 元':''}</div>
+      <div class="book-arrow">›</div>
+    </div>`;
+  }).join('');
+}
+
+async function selectBook(id, name) {
+  currentBook = { id, name };
+  document.getElementById('detailBookName').textContent = name;
+  document.getElementById('addBookName').textContent    = name + ' · 新增';
+  document.getElementById('chartBookName').textContent  = name;
+  setSyncState('spin','載入中…');
+  try {
+    const res = await api('GET', null, { action:'getRecords', bookId:id });
+    records = res.records || [];
+    updateSummary(); renderList();
+    setSyncState('ok','已同步 · '+fmtNow());
+    switchTab('detail');
+  } catch(e) {
+    setSyncState('err','載入失敗');
+    showToast('載入失敗','error');
+  }
+}
+
+async function createBook() {
+  const name = document.getElementById('newBookName').value.trim();
+  if (!name) { showToast('請輸入帳本名稱','error'); return; }
+  try {
+    const res = await api('POST', { action:'createBook', name });
+    if (res.book) {
+      books.unshift({ ...res.book, _records: [] });
+      document.getElementById('newBookName').value = '';
+      renderBooks();
+      showToast('帳本建立成功 ✓','success');
+    } else throw new Error(res.error);
+  } catch(e) { showToast('建立失敗：'+e.message,'error'); }
+}
+
+async function archiveCurrentBook() {
+  if (!currentBook) return;
+  if (!confirm(`確定要封存「${currentBook.name}」嗎？`)) return;
+  try {
+    const res = await api('POST', { action:'archiveBook', bookId:currentBook.id });
+    if (res.archived) {
+      books = books.filter(b=>b.id!==currentBook.id);
+      currentBook = null; records = [];
+      renderBooks(); switchTab('books');
+      showToast('已封存','success');
+    }
+  } catch(e) { showToast('封存失敗','error'); }
+}
+
+// ═══════════════════════════════════════════
+// ADD RECORD
+// ═══════════════════════════════════════════
+async function addRecord() {
+  if (!currentBook) { showToast('請先選擇帳本','error'); switchTab('books'); return; }
+  const item   = document.getElementById('itemInput').value.trim();
+  const amount = parseFloat(document.getElementById('amountInput').value);
+  const cat    = getActiveCat(false);
+
+  if (!item)            { showToast('請輸入消費項目','error'); return; }
+  if (!amount||amount<=0) { showToast('請輸入有效金額','error'); return; }
+
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true; btn.textContent = '儲存中…';
+
+  const payload = { action:'addRecord', bookId:currentBook.id, item, amount, payer, category:cat, note:'' };
+
+  try {
+    const optimistic = { ...payload, id:'tmp-'+Date.now(), time:new Date().toISOString() };
+    records.push(optimistic); updateSummary(); renderList();
+
+    const res = await api('POST', payload);
+    if (res.record) {
+      records = records.filter(r=>r.id!==optimistic.id);
+      records.push(res.record);
+      updateSummary(); renderList();
+      setSyncState('ok','已同步 · '+fmtNow());
+      showToast('記帳成功 ✓','success');
+      document.getElementById('itemInput').value   = '';
+      document.getElementById('amountInput').value = '';
+      switchTab('detail');
+    } else throw new Error(res.error);
+  } catch(e) {
+    records = records.filter(r=>!String(r.id).startsWith('tmp-'));
+    updateSummary(); renderList();
+    showToast('儲存失敗：'+e.message,'error');
+    setSyncState('err','同步失敗');
+  } finally {
+    btn.disabled = false; btn.textContent = '＋ 新增記帳';
+  }
+}
+
+// ═══════════════════════════════════════════
+// API
+// ═══════════════════════════════════════════
+async function api(method, body, params) {
+  let url = API_URL;
+  if (params) url += '?' + new URLSearchParams(params).toString();
+  const opts = { method };
+  if (body) opts.body = JSON.stringify(body);
+  if (method === 'POST') opts.headers = { 'Content-Type':'text/plain' };
+  const res  = await fetch(url, opts);
+  const data = await res.json();
+  if (!data.success) throw new Error(data.error || '未知錯誤');
+  return data;
+}
+
+// ═══════════════════════════════════════════
+// SYNC STATE
+// ═══════════════════════════════════════════
+function setSyncState(state, text) {
+  document.getElementById('syncDot').className = 'sync-dot ' + state;
+  document.getElementById('syncText').textContent = text;
+}
+function fmtNow() {
+  return new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'});
+}
+
+// ═══════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════
+function showToast(msg, type='') {
+  const c = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  c.appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(()=>el.remove(),300); }, 2500);
+}
+
+// ═══════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════
+function escHtml(s) {
+  return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+['itemInput','amountInput'].forEach(id=>{
+  document.getElementById(id).addEventListener('keydown',e=>{if(e.key==='Enter')addRecord()});
+});
+
+// ═══════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════
+async function boot() {
+  initLabels();
+  if (API_URL === "YOUR_GAS_WEB_APP_URL") {
+    setSyncState('err','請先設定 API_URL');
+    document.getElementById('bookList').innerHTML =
+      `<div class="empty-state"><span class="emoji">⚙️</span><p>請開啟 HTML，將 <code>API_URL</code> 替換為 GAS 網址後重新整理。</p></div>`;
+    return;
+  }
+  setSyncState('spin','連線中…');
+  try {
+    const res = await api('GET', null, { action:'getBooks' });
+    books = res.books || [];
+    renderBooks();
+    setSyncState('ok','已連線 · '+fmtNow());
+  } catch(e) {
+    setSyncState('err','連線失敗，請確認 API_URL');
+    document.getElementById('bookList').innerHTML =
+      `<div class="empty-state"><span class="emoji">🔌</span><p>無法連線：${escHtml(e.message)}</p></div>`;
+  }
+}
+
+boot();
+</script>
+</body>
+</html>
