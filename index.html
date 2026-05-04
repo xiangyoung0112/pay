@@ -70,6 +70,10 @@ body{font-family:'Noto Sans TC','Nunito',sans-serif;background:var(--bg);color:v
 .back-btn:active{transform:scale(.9)}
 .book-header h2{font-family:'Nunito',sans-serif;font-weight:900;font-size:1.15rem;flex:1}
 .archive-btn{font-size:.7rem;color:var(--sub);background:none;border:1px solid var(--border);border-radius:8px;padding:5px 10px;cursor:pointer}
+.delete-book-btn{font-size:.7rem;color:#e8927c;background:none;border:1px solid #f0c8be;border-radius:8px;padding:5px 10px;cursor:pointer;margin-left:6px}
+.book-item-actions{display:flex;gap:6px;align-items:center}
+.book-del-btn{width:28px;height:28px;border-radius:8px;border:1.5px solid var(--border);background:#fafafa;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.8rem;transition:all .15s;flex-shrink:0}
+.book-del-btn:active{background:#fde8e0;transform:scale(.88)}
 
 .summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .summary-item{background:#f8f4f1;border-radius:14px;padding:12px 14px}
@@ -165,6 +169,22 @@ body{font-family:'Noto Sans TC','Nunito',sans-serif;background:var(--bg);color:v
 
 .skeleton{background:linear-gradient(90deg,#f0ebe7 25%,#e8e0da 50%,#f0ebe7 75%);background-size:200% 100%;animation:shimmer 1.2s infinite;border-radius:12px;height:64px}
 @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* Date picker */
+.input-group input[type="datetime-local"]{color-scheme:light;font-size:.88rem}
+.date-toggle{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:.78rem;color:var(--sub);cursor:pointer;user-select:none}
+.date-toggle input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;cursor:pointer}
+.date-toggle span{font-weight:600}
+.date-field{display:none;margin-bottom:12px}
+.date-field.show{display:block}
+
+/* Export CSV button */
+.export-btn{display:flex;align-items:center;gap:6px;padding:7px 13px;border:1.5px solid var(--border);background:#fafafa;border-radius:10px;font-size:.72rem;font-weight:700;color:var(--sub);cursor:pointer;transition:all .15s;white-space:nowrap}
+.export-btn:active{background:#f0ebe7;transform:scale(.95)}
+
+/* Copy settle button */
+.copy-settle-btn{margin-top:10px;width:100%;padding:10px;border:2px solid var(--accent);background:#fff7f4;border-radius:12px;color:var(--accent);font-family:'Nunito',sans-serif;font-weight:800;font-size:.85rem;cursor:pointer;transition:all .2s cubic-bezier(.34,1.56,.64,1)}
+.copy-settle-btn:active{transform:scale(.97);background:#fde8e0}
 </style>
 </head>
 <body>
@@ -227,6 +247,7 @@ body{font-family:'Noto Sans TC','Nunito',sans-serif;background:var(--bg);color:v
       <button class="back-btn" onclick="switchTab('books')">←</button>
       <h2 id="detailBookName">帳本</h2>
       <button class="archive-btn" onclick="archiveCurrentBook()">封存</button>
+      <button class="delete-book-btn" onclick="deleteCurrentBook()">🗑 刪除</button>
     </div>
 
     <!-- summary -->
@@ -250,12 +271,16 @@ body{font-family:'Noto Sans TC','Nunito',sans-serif;background:var(--bg);color:v
         </div>
       </div>
       <div class="owe-banner balanced" id="oweBanner">還沒有消費紀錄 🎉</div>
+      <button class="copy-settle-btn" id="copySettleBtn" style="display:none" onclick="copySettle()">📋 複製結帳快訊傳給對方</button>
     </div>
 
     <!-- record list -->
     <div class="history-header">
       <div class="history-title">消費明細</div>
-      <div class="history-count" id="recordCount">0 筆</div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button class="export-btn" onclick="exportCSV()" title="匯出 CSV">⬇️ 匯出 CSV</button>
+        <div class="history-count" id="recordCount">0 筆</div>
+      </div>
     </div>
     <div class="record-list" id="recordList"></div>
   </div>
@@ -311,6 +336,14 @@ body{font-family:'Noto Sans TC','Nunito',sans-serif;background:var(--bg);color:v
         <label>金額（元）</label>
         <input type="number" id="amountInput" placeholder="0" min="0" inputmode="decimal">
       </div>
+      <label class="date-toggle">
+        <input type="checkbox" id="customDateToggle" onchange="toggleDateField()">
+        <span>📅 自訂消費日期（補記用）</span>
+      </label>
+      <div class="date-field input-group" id="customDateField">
+        <label>消費時間</label>
+        <input type="datetime-local" id="customDateInput">
+      </div>
       <button class="submit-btn" id="submitBtn" onclick="addRecord()">＋ 新增記帳</button>
     </div>
   </div>
@@ -342,6 +375,10 @@ body{font-family:'Noto Sans TC','Nunito',sans-serif;background:var(--bg);color:v
     <div class="input-group">
       <label>金額（元）</label>
       <input type="number" id="eAmountInput" placeholder="0" min="0" inputmode="decimal">
+    </div>
+    <div class="input-group">
+      <label>📅 消費時間</label>
+      <input type="datetime-local" id="eDateInput">
     </div>
     <div class="modal-actions">
       <button class="btn-cancel" onclick="closeEditModal()">取消</button>
@@ -489,17 +526,22 @@ function updateSummary() {
   document.getElementById('recordCount').textContent = records.length + ' 筆';
 
   const el = document.getElementById('oweBanner');
+  const copyBtn = document.getElementById('copySettleBtn');
   if (total === 0) {
     el.className = 'owe-banner balanced';
     el.innerHTML = '還沒有消費紀錄 🎉';
+    copyBtn.style.display = 'none';
   } else if (diff < 0.5) {
     el.className = 'owe-banner balanced';
     el.innerHTML = '帳單已平衡 ✨';
+    copyBtn.style.display = 'none';
   } else {
     const debtor  = fishPaid > frogPaid ? PAYERS.frog : PAYERS.fish;
     const creditor= fishPaid > frogPaid ? PAYERS.fish : PAYERS.frog;
     el.className = 'owe-banner';
     el.innerHTML = `${debtor.emoji} <b>${debtor.name}</b> 應給 ${creditor.emoji} <b>${creditor.name}</b><br><span class="big">${Math.round(diff).toLocaleString()} 元</span>`;
+    copyBtn.style.display = '';
+    copyBtn._msg = `${debtor.emoji}${debtor.name} 應給 ${creditor.emoji}${creditor.name} ${Math.round(diff).toLocaleString()} 元 💸（${currentBook ? currentBook.name : '分帳'}）`;
   }
 }
 
@@ -614,6 +656,11 @@ function openEdit(id) {
 
   document.getElementById('eItemInput').value   = r.item;
   document.getElementById('eAmountInput').value = r.amount;
+  // populate date
+  if (r.time) {
+    const dtLocal = String(r.time).slice(0,16).replace(' ','T');
+    document.getElementById('eDateInput').value = dtLocal;
+  }
   eSelectPayer(ePayer);
   refreshChips('eCatChips','eCustomCatInput',true);
   if (!PRESET_CATS.includes(cat)) {
@@ -634,16 +681,18 @@ async function saveEdit() {
   const item   = document.getElementById('eItemInput').value.trim();
   const amount = parseFloat(document.getElementById('eAmountInput').value);
   const cat    = getActiveCat(true);
+  const dateVal= document.getElementById('eDateInput').value;
+  const editTime = dateVal ? dateVal.replace('T',' ') + ':00' : null;
 
   if (!item)           { showToast('請輸入消費項目','error'); return; }
   if (!amount||amount<=0) { showToast('請輸入有效金額','error'); return; }
 
-  const payload = { action:'editRecord', bookId:currentBook.id, id:editingId, item, amount, payer:ePayer, category:cat, note:'' };
+  const payload = { action:'editRecord', bookId:currentBook.id, id:editingId, item, amount, payer:ePayer, category:cat, note:'', ...(editTime ? {customTime: editTime} : {}) };
   try {
     const res  = await api('POST', payload);
     if (res.updated) {
       const idx = records.findIndex(r=>r.id===editingId);
-      if (idx>=0) records[idx] = { ...records[idx], item, amount, payer:ePayer, category:cat };
+      if (idx>=0) records[idx] = { ...records[idx], item, amount, payer:ePayer, category:cat, ...(editTime ? {time: editTime} : {}) };
       updateSummary(); renderList();
       showToast('已更新 ✓','success');
       closeEditModal();
@@ -684,6 +733,7 @@ function renderBooks() {
         <div class="book-meta">${b.createdAt || ''}</div>
       </div>
       <div class="book-sum">${total?total.toLocaleString()+' 元':''}</div>
+      <button class="book-del-btn" onclick="event.stopPropagation();deleteBook('${b.id}','${escHtml(b.name)}')" title="刪除帳本">🗑</button>
       <div class="book-arrow">›</div>
     </div>`;
   }).join('');
@@ -735,6 +785,27 @@ async function archiveCurrentBook() {
   } catch(e) { showToast('封存失敗','error'); }
 }
 
+async function deleteCurrentBook() {
+  if (!currentBook) return;
+  await deleteBook(currentBook.id, currentBook.name);
+}
+
+async function deleteBook(bookId, bookName) {
+  if (!confirm(`⚠️ 確定要永久刪除「${bookName}」嗎？\n\n此操作將刪除帳本內所有消費紀錄，且無法復原！`)) return;
+  try {
+    const res = await api('POST', { action:'deleteBook', bookId });
+    if (res.deleted) {
+      books = books.filter(b=>b.id!==bookId);
+      if (currentBook && currentBook.id===bookId) {
+        currentBook = null; records = [];
+        switchTab('books');
+      }
+      renderBooks();
+      showToast('帳本已刪除','success');
+    } else throw new Error(res.error||'失敗');
+  } catch(e) { showToast('刪除失敗：'+e.message,'error'); }
+}
+
 // ═══════════════════════════════════════════
 // ADD RECORD
 // ═══════════════════════════════════════════
@@ -747,10 +818,18 @@ async function addRecord() {
   if (!item)            { showToast('請輸入消費項目','error'); return; }
   if (!amount||amount<=0) { showToast('請輸入有效金額','error'); return; }
 
+  // custom date
+  const useCustomDate = document.getElementById('customDateToggle').checked;
+  const customDateVal = document.getElementById('customDateInput').value;
+  let customTime = null;
+  if (useCustomDate && customDateVal) {
+    customTime = customDateVal.replace('T',' ') + ':00';
+  }
+
   const btn = document.getElementById('submitBtn');
   btn.disabled = true; btn.textContent = '儲存中…';
 
-  const payload = { action:'addRecord', bookId:currentBook.id, item, amount, payer, category:cat, note:'' };
+  const payload = { action:'addRecord', bookId:currentBook.id, item, amount, payer, category:cat, note:'', ...(customTime ? {customTime} : {}) };
 
   try {
     const optimistic = { ...payload, id:'tmp-'+Date.now(), time:new Date().toISOString() };
@@ -765,6 +844,9 @@ async function addRecord() {
       showToast('記帳成功 ✓','success');
       document.getElementById('itemInput').value   = '';
       document.getElementById('amountInput').value = '';
+      document.getElementById('customDateToggle').checked = false;
+      document.getElementById('customDateInput').value = '';
+      document.getElementById('customDateField').classList.remove('show');
       switchTab('detail');
     } else throw new Error(res.error);
   } catch(e) {
@@ -825,6 +907,70 @@ function escHtml(s) {
 ['itemInput','amountInput'].forEach(id=>{
   document.getElementById(id).addEventListener('keydown',e=>{if(e.key==='Enter')addRecord()});
 });
+
+// ═══════════════════════════════════════════
+// DATE FIELD TOGGLE
+// ═══════════════════════════════════════════
+function toggleDateField() {
+  const checked = document.getElementById('customDateToggle').checked;
+  const field   = document.getElementById('customDateField');
+  field.classList.toggle('show', checked);
+  if (checked && !document.getElementById('customDateInput').value) {
+    // pre-fill with yesterday at current time as a helpful default
+    const d = new Date(); d.setDate(d.getDate()-1);
+    const pad = n => String(n).padStart(2,'0');
+    document.getElementById('customDateInput').value =
+      `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+}
+
+// ═══════════════════════════════════════════
+// EXPORT CSV
+// ═══════════════════════════════════════════
+function exportCSV() {
+  if (!records.length) { showToast('目前沒有消費紀錄','error'); return; }
+  const header = ['時間','消費項目','金額','付款人','類別','備註'];
+  const rows = [...records].sort((a,b)=>new Date(a.time)-new Date(b.time)).map(r => [
+    r.time || '',
+    r.item,
+    r.amount,
+    (PAYERS[r.payer]||{name:r.payer}).name,
+    r.category || '',
+    r.note || ''
+  ]);
+  const bom = '\uFEFF'; // UTF-8 BOM for Excel
+  const csv = bom + [header, ...rows].map(row =>
+    row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')
+  ).join('\r\n');
+  const blob = new Blob([csv], { type:'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  const bookName = currentBook ? currentBook.name : '分帳';
+  a.href = url; a.download = `${bookName}_消費明細.csv`;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+  showToast('CSV 匯出成功 ✓','success');
+}
+
+// ═══════════════════════════════════════════
+// COPY SETTLE
+// ═══════════════════════════════════════════
+async function copySettle() {
+  const btn = document.getElementById('copySettleBtn');
+  const msg = btn._msg;
+  if (!msg) return;
+  try {
+    await navigator.clipboard.writeText(msg);
+    showToast('已複製！去貼給對方吧 💬','success');
+  } catch(e) {
+    // fallback
+    const ta = document.createElement('textarea');
+    ta.value = msg; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast('已複製！去貼給對方吧 💬','success');
+  }
+}
 
 // ═══════════════════════════════════════════
 // BOOT
